@@ -1,35 +1,73 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { useState } from 'react';
+import AudioRecorder from './components/AudioRecorder';
+import TranslationDisplay from './components/TranslationDisplay';
+import './App.css';
+
+export interface TranslationResult {
+  originalText: string;
+  translatedText: string;
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [translation, setTranslation] = useState<TranslationResult | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleAudioRecorded = async (audioBlob: Blob) => {
+    setIsLoading(true);
+    setError(null);
+    
+    try {
+      const formData = new FormData();
+      formData.append('audio', audioBlob, 'recording.webm');
+
+      const response = await fetch('http://localhost:5000/api/transcribe', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      setTranslation(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to process audio');
+      console.error('Error:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <div className="App">
+      <header className="App-header">
+        <h1>Speech to Spanish Translator</h1>
+        <p>Record your speech in Russian and see it translated to Spanish</p>
+      </header>
+      
+      <main>
+        <AudioRecorder onAudioRecorded={handleAudioRecorded} isProcessing={isLoading} />
+        
+        {error && (
+          <div className="error-message">
+            Error: {error}
+          </div>
+        )}
+        
+        {isLoading && (
+          <div className="loading">
+            Processing your audio...
+          </div>
+        )}
+        
+        {translation && !isLoading && (
+          <TranslationDisplay translation={translation} />
+        )}
+      </main>
+    </div>
+  );
 }
 
 export default App
