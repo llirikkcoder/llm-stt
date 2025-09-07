@@ -1,4 +1,7 @@
-import { TranslationResult } from '../App';
+interface TranslationResult {
+  originalText: string;
+  translatedText: string;
+}
 
 interface TranslationDisplayProps {
   translation: TranslationResult;

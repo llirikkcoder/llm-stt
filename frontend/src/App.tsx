@@ -3,7 +3,7 @@ import AudioRecorder from './components/AudioRecorder';
 import TranslationDisplay from './components/TranslationDisplay';
 import './App.css';
 
-export interface TranslationResult {
+interface TranslationResult {
   originalText: string;
   translatedText: string;
 }
