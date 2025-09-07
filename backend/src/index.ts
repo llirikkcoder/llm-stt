@@ -14,8 +14,19 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, 'uploads/')
+  },
+  filename: function (req, file, cb) {
+    // Keep the original extension or add .webm
+    const ext = path.extname(file.originalname) || '.webm';
+    cb(null, Date.now() + ext);
+  }
+});
+
 const upload = multer({ 
-  dest: 'uploads/',
+  storage: storage,
   limits: { fileSize: 25 * 1024 * 1024 }
 });
 
@@ -33,10 +44,14 @@ app.post('/api/transcribe', upload.single('audio'), async (req, res) => {
       return res.status(400).json({ error: 'No audio file provided' });
     }
 
-    const audioFile = fs.createReadStream(req.file.path);
+    console.log('Received file:', req.file);
+
+    // OpenAI SDK expects a File-like object or ReadStream
+    const audioStream = fs.createReadStream(req.file.path) as any;
+    audioStream.name = req.file.filename; // Add name property for OpenAI SDK
     
     const transcription = await openai.audio.transcriptions.create({
-      file: audioFile,
+      file: audioStream,
       model: 'whisper-1',
       language: 'ru'
     });
@@ -57,6 +72,7 @@ app.post('/api/transcribe', upload.single('audio'), async (req, res) => {
       max_tokens: 500
     });
 
+    // Clean up uploaded file
     fs.unlinkSync(req.file.path);
 
     res.json({
@@ -67,6 +83,7 @@ app.post('/api/transcribe', upload.single('audio'), async (req, res) => {
   } catch (error) {
     console.error('Error processing audio:', error);
     
+    // Clean up files on error
     if (req.file && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
     }
